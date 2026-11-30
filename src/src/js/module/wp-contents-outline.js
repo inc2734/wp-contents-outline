@@ -51,12 +51,39 @@ export const wpContentsOutline = (wrapper) => {
     )
   }
 
-  new ContentsOutline(
+  const tabPanelSelector = '.wp-block-tab-panel';
+  const outline = new ContentsOutline(
     wrapper,
     {
       headings: targetHeadings,
       moveToBefore1stHeading: moveToBefore1stHeading,
       moveTo: targetMoveTo,
+      isCurrentHeadingCandidate: (heading) => ! heading.closest(`${tabPanelSelector}[hidden]`),
     }
   );
+
+  if (! outline.refreshCurrent) {
+    return;
+  }
+
+  const tabPanels = new Set();
+  targetHeadings.forEach((heading) => {
+    let panel = heading.closest(tabPanelSelector);
+    while (panel && ! tabPanels.has(panel)) {
+      tabPanels.add(panel);
+      panel = panel.parentElement?.closest(tabPanelSelector);
+    }
+  });
+  if (0 === tabPanels.size) {
+    return;
+  }
+
+  const tabObserver = new MutationObserver(() => {
+    if (! wrapper.isConnected) {
+      tabObserver.disconnect();
+      return;
+    }
+    outline.refreshCurrent();
+  });
+  tabPanels.forEach((panel) => tabObserver.observe(panel, { attributeFilter: ['hidden'] }));
 };

@@ -219,12 +219,17 @@ const newContentsOutline = (target, options) => {
   let currentItem;
   let animationFrameId;
 
+  const { isCurrentHeadingCandidate } = options;
+
   const getPixelValue = (value) => {
     const parsedValue = parseFloat(value);
     return Number.isFinite(parsedValue) ? parsedValue : 0;
   };
 
   const updateCurrent = () => {
+    const candidates = 'function' === typeof isCurrentHeadingCandidate
+      ? newHeadings.filter((heading) => false !== isCurrentHeadingCandidate(heading))
+      : newHeadings;
     const htmlStyle = window.getComputedStyle(document.documentElement);
     const scrollPaddingTop = getPixelValue(
       htmlStyle.getPropertyValue('scroll-padding-top')
@@ -232,9 +237,9 @@ const newContentsOutline = (target, options) => {
     const currentPosition = scrollPaddingTop
       + (window.innerHeight - scrollPaddingTop) / 2;
 
-    let currentHeading = newHeadings[0];
-    for (let i = newHeadings.length - 1; 0 <= i; i--) {
-      const heading = newHeadings[i];
+    let currentHeading = candidates[0];
+    for (let i = candidates.length - 1; 0 <= i; i--) {
+      const heading = candidates[i];
 
       if (heading.getBoundingClientRect().top <= currentPosition + 1) {
         currentHeading = heading;
@@ -277,6 +282,7 @@ const newContentsOutline = (target, options) => {
   }
 
   scheduleUpdateCurrent();
+  return updateCurrent;
 };
 
 export default function ContentsOutline(target, args = {}) {
@@ -284,6 +290,7 @@ export default function ContentsOutline(target, args = {}) {
     headings: document.querySelectorAll('h2, h3, h4, h5, h6'),
     moveToBefore1stHeading: true,
     moveTo: undefined,
+    isCurrentHeadingCandidate: undefined,
   };
 
   const options = {};
@@ -293,23 +300,28 @@ export default function ContentsOutline(target, args = {}) {
       : defaultOptions[key];
   }
 
+  let element;
   if ('string' === typeof target) {
-    if (target.match(/^#/)) {
-      const cos = document.querySelector(target);
-      if (! cos) {
-        return;
-      }
-      return newContentsOutline(cos, options);
-    } else {
+    if (! target.match(/^#/)) {
       const coses = document.querySelectorAll(target);
       if (1 > coses.length) {
         return;
       }
       return newContentsOutlines(coses, options);
     }
+    element = document.querySelector(target);
   } else if (true === target instanceof NodeList) {
     return newContentsOutlines(target, options);
   } else if (true === target instanceof HTMLElement) {
-    return newContentsOutline(target, options);
+    element = target;
+  }
+
+  if (! element) {
+    return;
+  }
+
+  const refreshCurrent = newContentsOutline(element, options);
+  if (new.target && refreshCurrent) {
+    this.refreshCurrent = refreshCurrent;
   }
 }
